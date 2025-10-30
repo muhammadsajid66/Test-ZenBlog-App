@@ -1,0 +1,44 @@
+trigger:
+- main
+
+#pool:
+#  vmImage: 'registry.kurl.svc.cluster.local/apache:latest'
+pool:
+ name: apache-pool
+ demands:
+  - agent.Name -equals linux-apache-agent  
+stages:
+- stage: Build
+
+  displayName: 'Build Docker Image'
+  jobs:
+  - job: BuildDockerImage
+    displayName: 'Build Docker Image'
+    steps:
+    - script: |
+        echo "Hello, world!"
+        docker login  registry.kurl.svc.cluster.local --username kurl --password LoN3CwHjg
+        ls
+        
+        #docker login registry.kurl.svc.cluster.local -u $DOCKER_REGISTRY_USER --password $DOCKER_REGISTRY_PASSWORD 
+        docker rmi -f zenblogapp:latest
+        docker images
+        docker build -t zenblogapp:latest . -f ./src/Dockerfile
+        docker rmi -f registry.kurl.svc.cluster.local/zenblogapp:latest
+        docker images
+        docker tag zenblogapp:latest  registry.kurl.svc.cluster.local/zenblogapp:latest
+        docker push registry.kurl.svc.cluster.local/zenblogapp:latest
+      displayName: 'Run a script'
+- stage: Deploy
+  displayName: 'Deploy Application'
+  jobs:
+  - job: DeployDockerImage
+    displayName: 'Deploy Docker Image'
+    steps:
+    - script: |
+        echo "Hello, Helm!"
+        ls
+        helm upgrade --install zen-blog-app zen-blog-chart/ --values zen-blog-chart/values.yaml --namespace dev --set image.tag=latest
+        helm list -n dev
+        kubectl rollout restart deployment  zen-blog-app  -n dev
+      displayName: 'Run a script'
